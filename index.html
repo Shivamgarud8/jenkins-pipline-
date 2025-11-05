@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PipelinePulse — Jenkins Static Deploy Showcase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0f1724; /* deep navy */
+      --card:#0b1220;
+      --accent:#f59e0b; /* amber */
+      --muted:#9aa6b2;
+      --success:#10b981;
+      --danger:#ef4444;
+      --glass: rgba(255,255,255,0.04);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:linear-gradient(180deg,var(--bg),#071026);color:#e6eef6}
+    .wrap{max-width:1100px;margin:36px auto;padding:28px;border-radius:16px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:0 8px 30px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+
+    header{display:flex;gap:18px;align-items:center}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#f97316,#d97706);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(217,119,6,0.18)}
+    .logo svg{width:34px;height:34px;filter:drop-shadow(0 6px 12px rgba(0,0,0,0.45))}
+    h1{margin:0;font-size:20px;letter-spacing:0.2px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:18px;margin-top:22px}
+
+    /* Left */
+    .panel{background:var(--card);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.02)}
+    .pipeline{display:flex;flex-direction:column;gap:14px}
+    .stages{display:flex;gap:12px;align-items:center}
+    .stage{flex:1;padding:12px;border-radius:10px;background:var(--glass);display:flex;flex-direction:column;align-items:center;min-width:90px}
+    .stage .name{font-size:13px;font-weight:600}
+    .stage .status{font-size:12px;color:var(--muted);margin-top:6px}
+
+    .stage.running{animation:float 2.6s ease-in-out infinite}
+    @keyframes float{0%{transform:translateY(0)}50%{transform:translateY(-6px)}100%{transform:translateY(0)}}
+
+    .dot{width:12px;height:12px;border-radius:50%;margin-bottom:8px}
+    .dot.pending{background:linear-gradient(180deg,#374151,#1f2937)}
+    .dot.running{background:conic-gradient(from 0deg,#f59e0b,#f97316,#f59e0b)}
+    .dot.success{background:var(--success)}
+    .dot.failed{background:var(--danger)}
+
+    .progress{height:12px;background:rgba(255,255,255,0.03);border-radius:999px;overflow:hidden;margin-top:12px}
+    .progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#f97316);transition:width 800ms cubic-bezier(.2,.9,.3,1)}
+
+    .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+    .badge{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:12px;color:var(--muted);border:1px solid rgba(255,255,255,0.02)}
+
+    /* Right */
+    .side{display:flex;flex-direction:column;gap:12px}
+    .terminal{background:#020617;padding:14px;border-radius:10px;min-height:200px;color:#d1e9ff;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;font-size:13px;overflow:auto;border:1px solid rgba(255,255,255,0.03)}
+    .log-line{opacity:0;transform:translateY(6px);animation:entry 300ms forwards}
+    @keyframes entry{to{opacity:1;transform:none}}
+
+    footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+    .cta{display:flex;gap:10px}
+    .btn{padding:10px 14px;border-radius:10px;background:linear-gradient(180deg,#0ea5e9,#0369a1);border:none;color:white;font-weight:600;cursor:pointer;box-shadow:0 8px 20px rgba(3,105,161,0.16)}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);font-weight:600}
+
+    .deployed{display:flex;gap:10px;align-items:center}
+    .pill{padding:8px 12px;border-radius:999px;background:linear-gradient(90deg,#052f2a,#064e3b);font-weight:700;color:#bdebd6;border:1px solid rgba(255,255,255,0.03)}
+
+    /* small */
+    @media (max-width:920px){.grid{grid-template-columns:1fr;}.logo{width:48px;height:48px}.brand h1{font-size:18px}}
+
+    /* little sparkle */
+    .sparkle{position:relative;display:inline-block}
+    .sparkle::after{content:'';position:absolute;right:-6px;top:-6px;width:12px;height:12px;border-radius:3px;background:linear-gradient(90deg,#fff7ed,#fff8f1);mix-blend-mode:screen;opacity:0;transform:scale(.6);animation:twinkle 2.6s infinite}
+    @keyframes twinkle{0%{opacity:0;transform:scale(.6)}50%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.6)}}
+
+    /* tiny helper */
+    .muted{color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden>
+          <!-- Simple wrench+gear icon to hint CI/CD -->
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M14.7 3.3l1.6 1.6-2.2 2.3a5 5 0 0 0-6.7 6.7L3.7 18l1.6 1.6 3.1-3.1a7 7 0 0 1 9.9-9.9l-3.6-3.6z" fill="#fff" opacity=".95"/>
+          </svg>
+        </div>
+        <div>
+          <h1>PipelinePulse <span class="muted">— Jenkins Static Deploy UI</span></h1>
+          <p class="lead">Technical theme: <strong class="sparkle">CI/CD — Static Site Delivery</strong> · Visual demo of pipeline stages, logs and deployment</p>
+        </div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:10px;align-items:center">
+        <div class="badge">Branch: <strong style="margin-left:6px">main</strong></div>
+        <div class="badge">Commit: <strong style="margin-left:6px">a1b2c3d</strong></div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <section class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h3 style="margin:0">Pipeline Overview</h3>
+            <div class="muted">Triggered: <strong id="timeLabel">--</strong></div>
+          </div>
+
+          <div class="pipeline" style="margin-top:12px">
+            <div class="stages" id="stagesContainer">
+              <!-- stages appended by JS -->
+            </div>
+
+            <div class="progress" title="Overall progress">
+              <i id="overallProgress"></i>
+            </div>
+
+            <div class="meta">
+              <div class="badge">Executor: <strong style="margin-left:8px">jenkins-agent-01</strong></div>
+              <div class="badge">Duration: <strong id="durationLabel" style="margin-left:8px">0s</strong></div>
+              <div class="badge">Static target: <strong style="margin-left:8px">/var/www/site</strong></div>
+            </div>
+
+            <div style="margin-top:14px;display:flex;gap:8px">
+              <button class="btn" id="btnStart">Simulate Run</button>
+              <button class="btn ghost" id="btnReset">Reset</button>
+            </div>
+
+          </div>
+        </section>
+
+        <section class="panel" style="margin-top:12px">
+          <h4 style="margin:0 0 10px 0">Deployment Preview</h4>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <div class="pill">Status: <span id="deployStatus" style="margin-left:8px">idle</span></div>
+            <div class="badge">URL: <strong style="margin-left:6px">https://my-site.example</strong></div>
+            <div class="badge">Provider: <strong style="margin-left:6px">S3 + CloudFront</strong></div>
+          </div>
+          <div style="margin-top:12px" id="previewCard">
+            <div style="padding:18px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border:1px solid rgba(255,255,255,0.02)">
+              <h3 style="margin:0">Static site snapshot</h3>
+              <p class="muted">This card represents the index.html that a Jenkins pipeline would sync to a static host after the build step completes.</p>
+              <div style="display:flex;gap:10px;align-items:center;margin-top:12px">
+                <div style="width:44px;height:44px;border-radius:8px;background:linear-gradient(180deg,#fff6eb, #fff1d6);display:flex;align-items:center;justify-content:center;color:#7c2d12;font-weight:800">JS</div>
+                <div>
+                  <div style="font-weight:700">WeatherBeep - Your SkyTracker</div>
+                  <div class="muted" style="font-size:13px">Static HTML + assets deployed by Jenkins pipeline</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <aside class="side">
+        <section class="panel">
+          <h4 style="margin:0 0 10px 0">Pipeline Logs</h4>
+          <div class="terminal" id="terminal" aria-live="polite">
+            <!-- log lines appended here -->
+          </div>
+        </section>
+
+        <section class="panel">
+          <h4 style="margin:0 0 10px 0">Quick Actions</h4>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn ghost" onclick="copyUrl()">Copy Deploy URL</button>
+            <button class="btn" onclick="openSite()">Open Preview</button>
+            <button class="btn ghost" onclick="downloadReport()">Download Report</button>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+
+    <footer>
+      <div class="muted">Designed with ❤️ to represent a Jenkins pipeline static deploy — shows build, test, and deploy stages with animated progress.</div>
+      <div class="deployed">
+        <div class="muted">Last deployed:</div>
+        <div class="pill" id="lastDeployed">—</div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // UI data
+    const stages = [
+      {id:'checkout', name:'Checkout', state:'pending'},
+      {id:'build', name:'Build', state:'pending'},
+      {id:'test', name:'Test', state:'pending'},
+      {id:'package', name:'Package', state:'pending'},
+      {id:'deploy', name:'Deploy', state:'pending'}
+    ];
+
+    const container = document.getElementById('stagesContainer');
+    const terminal = document.getElementById('terminal');
+    const overall = document.getElementById('overallProgress');
+    const timeLabel = document.getElementById('timeLabel');
+    const durationLabel = document.getElementById('durationLabel');
+    const deployStatus = document.getElementById('deployStatus');
+    const lastDeployed = document.getElementById('lastDeployed');
+
+    let runTimer = null, startTs = null;
+
+    function renderStages(){
+      container.innerHTML='';
+      stages.forEach(s => {
+        const el = document.createElement('div');
+        el.className = 'stage ' + (s.state === 'running' ? 'running' : '');
+        el.innerHTML = `
+          <div class="dot ${s.state}"></div>
+          <div class="name">${s.name}</div>
+          <div class="status">${s.state}</div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    function appendLog(text, cls){
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.textContent = text;
+      if(cls==='err') line.style.color='var(--danger)';
+      terminal.appendChild(line);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function setProgress(p){ overall.style.width = p + '%'; }
+
+    function simulateRun(){
+      if(runTimer) return;
+      // init
+      stages.forEach(s=>s.state='pending'); renderStages(); terminal.innerHTML=''; startTs = Date.now(); timeLabel.textContent = new Date(startTs).toLocaleString(); deployStatus.textContent='running';
+      let i=0; setProgress(2);
+      appendLog('Triggered pipeline on branch main (jenkins).');
+      runTimer = setInterval(()=>{
+        if(i>0) appendLog('----');
+        let s = stages[i];
+        if(!s) { // finished
+          clearInterval(runTimer); runTimer=null; setProgress(100); deployStatus.textContent='success'; appendLog('Pipeline finished ✅ All stages passed.'); lastDeployed.textContent = new Date().toLocaleString(); durationLabel.textContent = Math.round((Date.now()-startTs)/1000) + 's'; return;
+        }
+        // start stage
+        s.state='running'; renderStages(); appendLog(`[${s.name}] Started.`);
+        // progress ramp
+        let step=0;
+        const stageTimer = setInterval(()=>{
+          step++;
+          const base = (i / stages.length) * 100;
+          const part = Math.min(100, Math.round((step/6) * (100/stages.length)));
+          setProgress(base + part);
+          if(step===6){
+            clearInterval(stageTimer);
+            // random fail simulation small chance
+            const fail = (Math.random() < 0.06 && s.id !== 'checkout');
+            if(fail){
+              s.state='failed'; renderStages(); appendLog(`[${s.name}] Failed ✖`,'err'); setProgress(0); deployStatus.textContent='failed'; clearInterval(runTimer); runTimer=null; durationLabel.textContent = Math.round((Date.now()-startTs)/1000) + 's'; return;
+            }
+            s.state='success'; renderStages(); appendLog(`[${s.name}] Completed ✔`);
+            i++;
+          }
+        }, 500);
+
+      }, 900);
+    }
+
+    function resetUI(){
+      if(runTimer) { clearInterval(runTimer); runTimer=null; }
+      stages.forEach(s=>s.state='pending'); renderStages(); terminal.innerHTML=''; setProgress(0); deployStatus.textContent='idle'; lastDeployed.textContent='—'; timeLabel.textContent='—'; durationLabel.textContent='0s';
+    }
+
+    // helpers
+    function copyUrl(){ navigator.clipboard && navigator.clipboard.writeText('https://my-site.example').then(()=>{ alert('Deploy URL copied!') }) }
+    function openSite(){ window.open('https://my-site.example','_blank') }
+    function downloadReport(){
+      const blob = new Blob([document.getElementById('terminal').innerText],{type:'text/plain'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='pipeline-log.txt'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // wire
+    document.getElementById('btnStart').addEventListener('click', simulateRun);
+    document.getElementById('btnReset').addEventListener('click', resetUI);
+    renderStages();
+
+    // tiny entrance animation for overall progress
+    setProgress(0);
+  </script>
+</body>
+</html>
