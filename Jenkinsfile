@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        PROJECT_NAME = "jenkins-pipline-"          // Folder name for deployment
+        PROJECT_NAME = "jenkins-pipline-"
         DEPLOY_PATH = "/var/www/html/${PROJECT_NAME}"
         SERVER_IP = "13.49.80.18"
         FINAL_LINK = "http://${SERVER_IP}/${PROJECT_NAME}/index.html"
@@ -13,6 +13,7 @@ pipeline {
         stage('Clone Repository') {
             steps {
                 echo "🔄 Cloning the project repository..."
+                // Jenkins will clone it into /var/lib/jenkins/workspace/<job-name>/
                 git branch: 'main', url: 'https://github.com/Shivamgarud8/jenkins-pipline-.git'
                 echo "✅ Repository cloned successfully!"
             }
@@ -21,7 +22,7 @@ pipeline {
         stage('Build') {
             steps {
                 echo "⚙️ Building the project..."
-                // Add your actual build steps here if needed
+                // You can add any build steps if needed
                 echo "✅ Build completed!"
             }
         }
@@ -30,12 +31,17 @@ pipeline {
             steps {
                 echo "🚀 Starting deployment process..."
                 sh '''
+                # Create deployment folder if not exists
                 sudo mkdir -p ${DEPLOY_PATH}
-                sudo cp -r /var/lib/jenkins/workspace/${PROJECT_NAME}/* ${DEPLOY_PATH}/
-                echo "✅ Files successfully copied to ${DEPLOY_PATH}"
+
+                # Copy only the cloned repo content to /var/www/html/<project>
+                echo "📦 Copying project files..."
+                sudo cp -r * ${DEPLOY_PATH}/
+
                 echo ""
+                echo "✅ Files successfully copied to ${DEPLOY_PATH}"
                 echo "🎉 Pipeline completed successfully!"
-                echo "🌐 You can view your static website at:"
+                echo "🌐 Your static site is live at:"
                 echo "👉 ${FINAL_LINK}"
                 '''
             }
